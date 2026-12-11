@@ -247,6 +247,11 @@
     .form-note { font-size:0.78rem; color:var(--mid); font-style:italic; margin-top:0.15rem; }
     .btn-navy { padding:0.8rem 2.2rem; background:var(--navy); color:var(--white); font-family:'Josefin Sans',sans-serif; font-size:0.7rem; letter-spacing:0.15em; text-transform:uppercase; border:none; cursor:pointer; transition:background 0.2s; border-radius:0; }
     .btn-navy:hover { background:var(--gold); }
+    .btn-navy:disabled { opacity:0.65; cursor:wait; }
+    .form-status { font-size:0.9rem; line-height:1.45; margin:0; }
+    .form-status.is-sending { color:var(--mid); }
+    .form-status.is-success { color:var(--navy); }
+    .form-status.is-error { color:#8a2a2a; }
 
     /* ── FOOTER ── */
     footer { background:var(--white); border-top:1px solid var(--border); padding:1.5rem 2rem; text-align:center; }
@@ -578,9 +583,8 @@
       </ul>
       <br/>
       <!-- Or use the form below for convenience -->
-      <form class="contact-form" action="https://formspree.io/f/mbgygyep" method="POST" enctype="multipart/form-data">
+      <form class="contact-form" id="quote-form" action="https://formspree.io/f/mbgygyep" method="POST" enctype="multipart/form-data">
         <input type="hidden" name="subject" value="New cake order request — Natalie Rose website">
-        <input type="text" name="_gotcha" style="display:none" tabindex="-1" autocomplete="off">
         <div class="form-row">
           <div class="form-group"><label for="q-name">Name</label><input type="text" id="q-name" name="name" placeholder="Jane Smith" required /></div>
           <div class="form-group"><label for="q-phone">Phone Number</label><input type="tel" id="q-phone" name="phone" placeholder="(203) 000-0000" /></div>
@@ -600,7 +604,8 @@
         <div class="form-group"><label for="q-servings">Serving Amount</label><input type="text" id="q-servings" name="servings" placeholder="e.g. 30 people" /></div>
         <div class="form-group"><label for="q-details">Details</label><textarea id="q-details" name="details" placeholder="Describe your vision — theme, colours, flavors, serving style..."></textarea></div>
         <div class="form-group"><label for="q-photos">Inspiration Photos</label><input type="file" id="q-photos" name="attachment" accept="image/*" multiple /><p class="form-note">Optional — attach one or more reference photos (JPG, PNG, etc.)</p></div>
-        <button type="submit" class="btn-navy">Send Request</button>
+        <button type="submit" class="btn-navy" id="quote-submit">Send Request</button>
+        <p class="form-status" id="quote-status" role="status" aria-live="polite" hidden></p>
       </form>
     </div>
   </div>
@@ -761,6 +766,45 @@
   loadGalleries();
   routeFromHash();
   window.addEventListener('hashchange', routeFromHash);
+
+  // Quote form — AJAX to Formspree so we stay on-page and surface real success/errors
+  const quoteForm = document.getElementById('quote-form');
+  const quoteSubmit = document.getElementById('quote-submit');
+  const quoteStatus = document.getElementById('quote-status');
+  if (quoteForm && quoteSubmit && quoteStatus) {
+    quoteForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      quoteStatus.hidden = false;
+      quoteStatus.className = 'form-status is-sending';
+      quoteStatus.textContent = 'Sending your request…';
+      quoteSubmit.disabled = true;
+
+      try {
+        const res = await fetch(quoteForm.action, {
+          method: 'POST',
+          body: new FormData(quoteForm),
+          headers: { Accept: 'application/json' }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          quoteStatus.className = 'form-status is-success';
+          quoteStatus.textContent = 'Request sent — we will follow up by email soon.';
+          quoteForm.reset();
+        } else {
+          const msg = (data.errors && data.errors.map(err => err.message).join(' '))
+            || data.error
+            || 'Something went wrong. Please email Orders@NatalieRoseCakes.com.';
+          quoteStatus.className = 'form-status is-error';
+          quoteStatus.textContent = msg;
+        }
+      } catch (err) {
+        quoteStatus.className = 'form-status is-error';
+        quoteStatus.textContent = 'Could not reach the form service. Please email Orders@NatalieRoseCakes.com.';
+      } finally {
+        quoteSubmit.disabled = false;
+      }
+    });
+  }
 </script>
 </body>
 </html>
